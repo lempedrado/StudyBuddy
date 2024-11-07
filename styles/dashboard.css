@@ -1,0 +1,34 @@
+body {
+    background-color: #333333;
+}
+h1 {
+    font-size: 48;
+    text-align: center;
+}
+
+#history {
+    margin-top: 25px;
+    margin-left: 40px;
+    font-size: 40pt;
+    text-decoration: underline 2pt #555555;
+    width: 80%;
+    display:inline-block;
+}
+
+#functions {
+    text-align: center;
+}
+
+.fn {
+    background-color: dimgray;
+    border-radius: 15pt;
+    width: 35%;
+    height: 200px;
+    font-size: 32pt;
+    display: inline-block;
+    margin-inline: 50px;
+}
+
+form {
+    display: inline;
+}

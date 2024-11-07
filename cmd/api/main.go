@@ -6,40 +6,44 @@ import (
 	"net/http"
 )
 
-//parse all templates into a single *Template
-var templates = template.Must(template.ParseFiles("tmpl/index.html"))
+// parse all templates in tmpl folder into a single *Template
+var templates = template.Must(template.ParseGlob("tmpl/*.html"))
 
 type Page struct {
 	Title string
 	Body  []byte
 }
 
-//renders templates of name [tmpl].html
+// renders templates of name [tmpl].html
 func renderTemplate(w http.ResponseWriter, tmpl string, p *Page) {
-    err := templates.ExecuteTemplate(w, tmpl + ".html", p)
-    if err != nil {
-        http.Error(w, err.Error(), http.StatusInternalServerError)
-    }
+	err := templates.ExecuteTemplate(w, tmpl+".html", p)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
-//Render the template for the index Page
+// Render the template for the index Page
 func indexHandler(w http.ResponseWriter, r *http.Request) {
-    renderTemplate(w, "index", &Page{Title: "index"})
+	renderTemplate(w, "index", &Page{Title: "index"})
+}
+
+func dashboardHandler(w http.ResponseWriter, r *http.Request) {
+	renderTemplate(w, "dashboard", &Page{Title: "dashboard"})
+}
+
+func practiceHandler(w http.ResponseWriter, r *http.Request) {
+	renderTemplate(w, "practice", &Page{Title: "practice"})
+}
+
+func learnHandler(w http.ResponseWriter, r *http.Request) {
+	renderTemplate(w, "learn", &Page{Title: "learn"})
 }
 
 func main() {
-    //handle a visit to the landing page
-	http.HandleFunc("/index", indexHandler)
-    /* TODO
-    //login page
-    http.HandleFunc("/login", TODO)
-    //main dashboard page
-    http.HandleFunc("/dashboard", TODO)
-    //profile page
-    http.HandleFunc("/profile", TODO)
-    //learning sets
-    http.HandleFunc("/sets", TODO)
-    //lesson page, filled with lessons from Vocabulary.csv
-    http.HandleFunc("/lessons", TODO) */
+	http.Handle("../../styles", http.StripPrefix("/styles/", http.FileServer(http.Dir("styles"))))
+	http.HandleFunc("/", indexHandler)
+	http.HandleFunc("/dashboard", dashboardHandler)
+	http.HandleFunc("/practice", practiceHandler)
+	http.HandleFunc("/learn", learnHandler)
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
