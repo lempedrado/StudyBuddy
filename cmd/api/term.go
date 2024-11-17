@@ -1,5 +1,9 @@
 package main
 
+import (
+	"fmt"
+)
+
 // define the category of term
 type Category string
 
@@ -9,9 +13,10 @@ const (
 	Adjective Category = "Adjective"
 	Verb      Category = "Verb"
 	Phrase    Category = "Phrase"
+	None      Category = ""
 )
 
-var ValidCategory = []Category{Noun, Adjective, Verb, Phrase}
+var ValidCategory = []Category{Noun, Adjective, Verb, Phrase, None}
 
 /*
 A term is an individual item
@@ -25,13 +30,13 @@ It consists of:
 - The category of this term
 */
 type Term struct {
-	Item       string
-	Definition string
-	Reading    []string
-	Kanji      string
-	Example    string
-	Progress   int
-	Category   Category
+	Item       string   //required
+	Definition string   //required
+	Reading    []string //optional
+	Kanji      string   //optional
+	Example    string   //optional
+	Progress   int      //protected
+	Category   Category //optional
 }
 
 // Method to validate category
@@ -44,6 +49,27 @@ func (t Term) IsValidKind() bool {
 	return false
 }
 
+// toString method for Term
+func (t Term) String() string {
+	return fmt.Sprintf(
+		`
+		Item: %s
+		Definition: %s
+		Reading: %s
+		Kanji: %s
+		Example: %s,
+		Progress: %d
+		Category: %s
+		`,
+		t.Item,
+		t.Definition,
+		t.Reading,
+		t.Kanji,
+		t.Example,
+		t.Progress,
+		t.Category)
+}
+
 /*
 A set is a named group of terms for the user to learn
 It consists of:
@@ -53,8 +79,23 @@ It consists of:
 - Whether or not this set can be edited (differentiates pre-made and custom sets)
 */
 type Set struct {
-	Name       string
-	InProgress bool
-	Terms      []Term
-	Editable   bool
+	Name       string //required
+	InProgress bool   //protected
+	Editable   bool   //protected
+	Terms      []Term //required
+}
+
+// toString method for a Set
+func (s Set) String() string {
+	return fmt.Sprintf(
+		`
+		Name: %s
+		InProgress: %t
+		Editable: %t
+		Terms: %s
+		`,
+		s.Name,
+		s.InProgress,
+		s.Editable,
+		s.Terms)
 }
