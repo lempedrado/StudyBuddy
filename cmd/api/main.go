@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"html/template"
@@ -8,16 +9,15 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"sync"
 
+	_ "github.com/go-sql-driver/mysql"
 	"github.com/gorilla/mux"
 )
 
 // parse all templates in tmpl folder into a single *Template
 var templates = template.Must(template.ParseGlob("tmpl/*.html"))
 
-// WaitGroup to manage goroutines
-var wg sync.WaitGroup
+var db *sql.DB
 
 type Page struct {
 	Title string
@@ -52,16 +52,16 @@ func practiceHandler(w http.ResponseWriter, r *http.Request) {
 
 // TODO
 func learnHandler(w http.ResponseWriter, r *http.Request) {
-	renderTemplate(w, "learn", &Page{Title: "learn"})
+	renderTemplate(w, "learn", &StudySets)
 }
 
 // Renders the template to learn a Study Set associated with the passed id
 func learnSetHandler(w http.ResponseWriter, r *http.Request) {
-	//get the id of the study set trying to be accessed
+	// get the id of the study set trying to be accessed
 	vars := mux.Vars(r)
 	id := vars["id"]
 
-	//pass the data of the specified Study Set
+	// pass the data of the specified Study Set
 	renderTemplate(w, "learnSet", StudySets[id])
 }
 
@@ -115,23 +115,78 @@ func createSets() {
 		// append the current Term to the list of terms for this lesson
 		terms = append(terms, Term{Item: line[1], Kanji: line[2], Definition: line[3]})
 	}
-	// release the wait group
-	wg.Done()
 }
 
 func main() {
-	wg.Add(1)
-	go createSets()
-	// Wait for study sets to be made before serving webpage
-	wg.Wait()
-
+	// initialize database and StudySets
+	initialize()
+	// close connection to the database when main returns
+	defer db.Close()
 	router := mux.NewRouter().StrictSlash(true)
 
-	router.Handle("../../styles", http.StripPrefix("mymodule/styles/", http.FileServer(http.Dir("styles"))))
+	fs := http.FileServer(http.Dir("styles"))
+
+	router.Handle("/mymodule/styles/", http.StripPrefix("/mymodule/styles", fs))
 	router.HandleFunc("/", indexHandler)
 	router.HandleFunc("/dashboard", dashboardHandler)
 	router.HandleFunc("/practice", practiceHandler)
 	router.HandleFunc("/learn", learnHandler)
 	router.HandleFunc("/learn/{id}", learnSetHandler)
 	log.Fatal(http.ListenAndServe(":8080", router))
+}
+
+// helper method to initialize necessary resources before serving webpage
+func initialize() {
+	createSets()
+
+	// establish connection to the database
+	connectionStr := fmt.Sprintf("%v:%v@tcp(127.0.0.1:3306)/%v", DBUser, DBPassword, DBName)
+	conn, err := sql.Open("mysql", connectionStr)
+	checkError("", err)
+	db = conn
+
+	// ensure basic tables exist
+	// create user table
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users ( 
+		id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    	username VARCHAR(50) NOT NULL UNIQUE,
+    	email VARCHAR(100) NOT NULL UNIQUE,
+	    password_hash TEXT NOT NULL,
+    	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);`)
+	checkError("", err)
+
+	// create lessons table
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS lessons (
+		id BIGINT PRIMARY KEY AUTO_INCREMENT,
+		title VARCHAR(100) NOT NULL,
+		description TEXT,
+		created_by BIGINT,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    	FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+	);`)
+	checkError("", err)
+
+	// create terms table
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS terms (
+		id BIGINT PRIMARY KEY AUTO_INCREMENT,
+		term VARCHAR(100) NOT NULL,
+		definition TEXT NOT NULL,
+		kana_reading VARCHAR(100) NOT NULL,
+		kanji_reading VARCHAR(100),
+		created_by BIGINT,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+	);`)
+	checkError("", err)
+
+	// create lesson_terms table
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS lesson_terms (
+		lesson_id BIGINT NOT NULL,
+		term_id BIGINT NOT NULL,
+		PRIMARY KEY (lesson_id, term_id),
+		FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE,
+		FOREIGN KEY (term_id) REFERENCES terms(id) ON DELETE CASCADE
+	);`)
+	checkError("", err)
 }
