@@ -5,13 +5,10 @@
             Practice
         </h1>
         <div>
-            {{/* Only render tags for sets that have been started */}}
             {{range .}}
-                {{if eq .InProgress true}}
-                    <div>
-                        <a href="/learn/{{.ID}}">{{.Name}}</a>
-                    </div>
-                {{end}}
+                <div>
+                    <a href="/learn/{{.Id}}">{{.Title}}</a>
+                </div>
             {{end}}
         </div>
     </body>

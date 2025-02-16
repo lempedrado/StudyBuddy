@@ -1,73 +1,55 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
+	"time"
 )
-
-// define the category of term
-type Category string
-
-// valid term categories
-const (
-	Noun      Category = "Noun"
-	Adjective Category = "Adjective"
-	Verb      Category = "Verb"
-	Phrase    Category = "Phrase"
-	None      Category = ""
-)
-
-var ValidCategory = []Category{Noun, Adjective, Verb, Phrase, None}
 
 /*
 A term is an individual item
 It consists of:
-- A string of the item being tested
+- A unique id
+- A string of the term
 - The definition of the term
-- A slice of the kana readings for this term
-- The kanji for this term (if applicable)
+- The kana reading for this term
+- The kanji reading for this term (if applicable)
+- The id of the user who created this term (null if made by system)
 - An example of the term being used
 - The user's current progress on this term
 - The category of this term
 */
-type Term struct {
-	Item       string   //required
-	Definition string   //required
-	Reading    []string //optional
-	Kanji      string   //optional
-	Example    string   //optional
-	Progress   int      //protected
-	Category   Category //optional
-}
 
-// Method to validate category
-func (t Term) IsValidKind() bool {
-	for _, valid := range ValidCategory {
-		if t.Category == valid {
-			return true
-		}
-	}
-	return false
+type Term struct {
+	Id            int64
+	Term          string
+	Definition    string
+	Kana_reading  string
+	Kanji_reading sql.NullString
+	Created_by    sql.NullInt64
+	Created_at    time.Time
 }
 
 // toString method for Term
 func (t Term) String() string {
 	return fmt.Sprintf(
 		`
-		Item: %s
-		Definition: %s
-		Reading: %s
-		Kanji: %s
-		Example: %s,
-		Progress: %d
-		Category: %s
+		id %d
+		term %s
+		definition %s
+		kana_reading %s
+		kanji_reading %v
+		created_by %v
+		created_at %v
 		`,
-		t.Item,
+		t.Id,
+		t.Term,
 		t.Definition,
-		t.Reading,
-		t.Kanji,
-		t.Example,
-		t.Progress,
-		t.Category)
+		t.Kana_reading,
+		t.Kanji_reading,
+		t.Created_by,
+		t.Created_at,
+	)
 }
 
 /*
