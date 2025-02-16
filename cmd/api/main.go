@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/gorilla/mux"
@@ -23,9 +24,6 @@ type Page struct {
 	Title string
 	Body  []byte
 }
-
-// create built-in sets of terms from Vocabulary.csv
-var StudySets = map[string]Set{}
 
 // renders templates of name [tmpl].html
 func renderTemplate(w http.ResponseWriter, tmpl string, data any) {
@@ -47,78 +45,87 @@ func dashboardHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders the template for the user to select which Study Set to practice
 func practiceHandler(w http.ResponseWriter, r *http.Request) {
-	renderTemplate(w, "practice", &StudySets)
+	// get all lessons and their id to create redirects
+	rows, err := db.Query("SELECT id, title FROM sets WHERE created_by IS NULL;")
+	CheckError("Error retrieving sets from database", err)
+	// make a struct with just id and title
+	type data struct {
+		Id    int64
+		Title string
+	}
+	var sets []data
+	for rows.Next() {
+		var d data
+		// scan the results into the data struct
+		err = rows.Scan(&d.Id, &d.Title)
+		CheckError("Error scanning row: ", err)
+		sets = append(sets, d)
+	}
+	renderTemplate(w, "practice", &sets)
 }
 
-// TODO
 func learnHandler(w http.ResponseWriter, r *http.Request) {
-	renderTemplate(w, "learn", &StudySets)
+	// get all lessons and their id to create redirects
+	rows, err := db.Query("SELECT id, title FROM sets WHERE created_by IS NULL;")
+	CheckError("Error retrieving sets from database", err)
+	// make a struct with just id and title
+	type data struct {
+		Id    int64
+		Title string
+	}
+	var sets []data
+	for rows.Next() {
+		var d data
+		// scan the results into the data struct
+		err = rows.Scan(&d.Id, &d.Title)
+		CheckError("Error scanning row: ", err)
+		sets = append(sets, d)
+	}
+	renderTemplate(w, "learn", &sets)
 }
 
 // Renders the template to learn a Study Set associated with the passed id
 func learnSetHandler(w http.ResponseWriter, r *http.Request) {
-	// get the id of the study set trying to be accessed
 	vars := mux.Vars(r)
-	id := vars["id"]
+
+	// get all terms that are associated to the specified set_id passed and create a set
+	rows, err := db.Query("SELECT t.*, lt.set_id, s.title FROM terms t JOIN set_terms lt ON t.id = lt.term_id JOIN sets s ON lt.set_id = s.id WHERE lt.set_id = ?;", vars["id"])
+	CheckError("", err)
+	var term Term
+	var terms []Term
+	var set Set
+	for rows.Next() {
+		var rawTime string
+		// scan the results into the Term struct
+		err = rows.Scan(&term.Id, &term.Term, &term.Definition, &term.Kana_reading, &term.Kanji_reading, &term.Created_by, &rawTime, &set.ID, &set.Name)
+		CheckError("Error scanning row: ", err)
+		// parse the time
+		term.Created_at, err = time.Parse(time.DateTime, rawTime)
+		CheckError("Error parsing time created_at: ", err)
+
+		terms = append(terms, term)
+	}
+	set.Terms = terms
 
 	// pass the data of the specified Study Set
-	renderTemplate(w, "learnSet", StudySets[id])
+	renderTemplate(w, "learnSet", &set)
 }
 
 // Helper function for checking if a function returns an error
-func checkError(msg string, err error) {
+func CheckError(msg string, err error) {
 	if err == nil {
 		return
 	}
 
-	//if no error messege is passed, use default "Error: "
+	// if no error messege is passed, use default "Error: "
 	if msg == "" {
-		log.Fatalf("Error: %v", err)
+		log.Panicf("Error: %v", err)
 	}
-	log.Fatalf("%s: %v", msg, err)
-}
-
-// Helper function to create base study sets
-func createSets() {
-	// open the csv file
-	file, err := os.Open("data/Vocabulary.csv")
-	checkError("Error while reading the file", err)
-
-	// Close the file on return
-	defer file.Close()
-
-	// read the file
-	reader := csv.NewReader(file)
-	// entries is a 2D slice where each row is a slice representing a line in the file
-	entries, err := reader.ReadAll()
-	checkError("Error reading file", err)
-
-	var currentLesson = 1
-	var terms []Term
-	// Loop to iterate through the file
-	for _, line := range entries {
-		// convert the line's lesson value to an integer
-		lesson, err := strconv.Atoi(line[0])
-		checkError("Error converting lesson number", err)
-
-		// when starting a new lesson
-		if lesson != currentLesson {
-			// create a Set with the current slice of Terms
-			StudySets[strconv.Itoa(currentLesson)] = Set{Name: fmt.Sprintf("Lesson %d", currentLesson), ID: currentLesson, Terms: terms}
-
-			// reset terms for the next lesson
-			terms = nil
-
-			// update the current lesson
-			currentLesson = lesson
-		}
-		// append the current Term to the list of terms for this lesson
-		terms = append(terms, Term{Item: line[1], Kanji: line[2], Definition: line[3]})
-	}
+	log.Panicf("%s: %v", msg, err)
 }
 
 func main() {
-	// initialize database and StudySets
+	// initialize database
 	initialize()
 	// close connection to the database when main returns
 	defer db.Close()
@@ -137,16 +144,13 @@ func main() {
 
 // helper method to initialize necessary resources before serving webpage
 func initialize() {
-	createSets()
-
 	// establish connection to the database
 	connectionStr := fmt.Sprintf("%v:%v@tcp(127.0.0.1:3306)/%v", DBUser, DBPassword, DBName)
 	conn, err := sql.Open("mysql", connectionStr)
-	checkError("", err)
+	CheckError("Error connecting to the database: ", err)
 	db = conn
 
 	// ensure basic tables exist
-	// create user table
 	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users ( 
 		id BIGINT PRIMARY KEY AUTO_INCREMENT,
     	username VARCHAR(50) NOT NULL UNIQUE,
@@ -154,20 +158,20 @@ func initialize() {
 	    password_hash TEXT NOT NULL,
     	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);`)
-	checkError("", err)
+	CheckError("Error creating table 'users': ", err)
 
-	// create lessons table
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS lessons (
+	// auto increment = 100 to reserve the first 100 entries for any current/future premade sets
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS sets (
 		id BIGINT PRIMARY KEY AUTO_INCREMENT,
 		title VARCHAR(100) NOT NULL,
 		description TEXT,
 		created_by BIGINT,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     	FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
-	);`)
-	checkError("", err)
+	) AUTO_INCREMENT = 100;`)
+	CheckError("Error creating table 'sets': ", err)
 
-	// create terms table
+	// auto increment = 5000 to reserve the first 5000 entries for any current/future premade terms
 	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS terms (
 		id BIGINT PRIMARY KEY AUTO_INCREMENT,
 		term VARCHAR(100) NOT NULL,
@@ -177,16 +181,48 @@ func initialize() {
 		created_by BIGINT,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
-	);`)
-	checkError("", err)
+	) AUTO_INCREMENT = 5000;`)
+	CheckError("Error creating table 'terms': ", err)
 
-	// create lesson_terms table
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS lesson_terms (
-		lesson_id BIGINT NOT NULL,
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS set_terms (
+		set_id BIGINT NOT NULL,
 		term_id BIGINT NOT NULL,
-		PRIMARY KEY (lesson_id, term_id),
-		FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE,
+		PRIMARY KEY (set_id, term_id),
+		FOREIGN KEY (set_id) REFERENCES sets(id) ON DELETE CASCADE,
 		FOREIGN KEY (term_id) REFERENCES terms(id) ON DELETE CASCADE
 	);`)
-	checkError("", err)
+	CheckError("", err)
+
+	// open the csv file
+	file, err := os.Open("data/Vocabulary.csv")
+	CheckError("Error while reading the file", err)
+
+	// Close the file on return
+	defer file.Close()
+
+	// read the file
+	reader := csv.NewReader(file)
+	// entries is a 2D slice where each row is a slice representing a line in the file
+	entries, err := reader.ReadAll()
+	CheckError("Error reading file", err)
+
+	var id = 1
+	// Read each line to populate the database
+	// INSERT IGNORE to avoid error if data already exists
+	for _, line := range entries {
+		// add sets to table
+		set, err := strconv.Atoi(line[0])
+		CheckError("Error converting set number to int: ", err)
+		_, err = db.Exec("INSERT IGNORE INTO sets (id, title) VALUES (?, ?);", set, fmt.Sprintf("Lesson %s", line[0]))
+		CheckError("Error inserting set into table: ", err)
+
+		// add terms to table
+		_, err = db.Exec("INSERT IGNORE INTO terms (id, term, definition, kana_reading, kanji_reading) VALUES (?, ?, ?, ?, ?);", id, line[1], line[3], line[1], line[2])
+		CheckError("Error inserting term into table: ", err)
+
+		// connect terms to their set
+		_, err = db.Exec("INSERT IGNORE INTO set_terms VALUES (?, ?);", set, id)
+		CheckError("Error inserting set_terms into table: ", err)
+		id++
+	}
 }
