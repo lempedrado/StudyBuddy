@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+    <body>
+        <h1>
+            Learning a single term
+        </h1>
+
+        {{if .Kanji_reading.String}}
+        <div>
+            {{.Kanji_reading.String}}
+        </div>
+        {{else}}
+        <div>
+            {{.Definition}}
+        </div>
+        {{end}}
+
+        <input type="text" />
+    </body>
+</html>

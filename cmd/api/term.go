@@ -62,7 +62,7 @@ It consists of:
 */
 type Set struct {
 	Name       string //required
-	ID         int    //protected
+	Id         int    //protected
 	InProgress bool   //protected
 	Editable   bool   //protected
 	Terms      []Term //required
@@ -73,13 +73,13 @@ func (s Set) String() string {
 	return fmt.Sprintf(
 		`
 		Name: %s
-		ID: %d
+		Id: %d
 		InProgress: %t
 		Editable: %t
 		Terms: %s
 		`,
 		s.Name,
-		s.ID,
+		s.Id,
 		s.InProgress,
 		s.Editable,
 		s.Terms)

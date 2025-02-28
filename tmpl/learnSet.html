@@ -2,15 +2,26 @@
 <html>
     <body>
         <h1>
-            {{.Name}}
+            <span><a href="/learn">&larr;</a></span> {{.Name}}
         </h1>
 
         <div>
             {{range .Terms}}
-                <div>
-                    {{.}}
-                </div>
+                <div>{{.Term}}</div>
+                <div>Kana: {{.Kana_reading}}</div>
+                {{if .Kanji_reading.String}}
+                    <div>Kanji: {{.Kanji_reading.String}}</div>
+                {{end}}
+                <div>{{.Definition}}</div>
+                <br />
             {{end}}
+        </div>
+
+        <br />
+
+        <div>
+            {{$term := index .Terms 0}}
+            <a href="/learn/{{.Id}}/{{$term.Id}}">Study</a>
         </div>
     </body>
 </html>

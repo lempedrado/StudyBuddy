@@ -46,8 +46,7 @@ func dashboardHandler(w http.ResponseWriter, r *http.Request) {
 // Renders the template for the user to select which Study Set to practice
 func practiceHandler(w http.ResponseWriter, r *http.Request) {
 	// get all lessons and their id to create redirects
-	rows, err := db.Query("SELECT id, title FROM sets WHERE created_by IS NULL;")
-	CheckError("Error retrieving sets from database", err)
+	rows := Query("SELECT id, title FROM sets WHERE created_by IS NULL;", "Error retrieving sets from database: ")
 	// make a struct with just id and title
 	type data struct {
 		Id    int64
@@ -57,7 +56,7 @@ func practiceHandler(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var d data
 		// scan the results into the data struct
-		err = rows.Scan(&d.Id, &d.Title)
+		err := rows.Scan(&d.Id, &d.Title)
 		CheckError("Error scanning row: ", err)
 		sets = append(sets, d)
 	}
@@ -66,8 +65,7 @@ func practiceHandler(w http.ResponseWriter, r *http.Request) {
 
 func learnHandler(w http.ResponseWriter, r *http.Request) {
 	// get all lessons and their id to create redirects
-	rows, err := db.Query("SELECT id, title FROM sets WHERE created_by IS NULL;")
-	CheckError("Error retrieving sets from database", err)
+	rows := Query("SELECT id, title FROM sets WHERE created_by IS NULL;", "Error retrieving sets from database: ")
 	// make a struct with just id and title
 	type data struct {
 		Id    int64
@@ -77,7 +75,7 @@ func learnHandler(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var d data
 		// scan the results into the data struct
-		err = rows.Scan(&d.Id, &d.Title)
+		err := rows.Scan(&d.Id, &d.Title)
 		CheckError("Error scanning row: ", err)
 		sets = append(sets, d)
 	}
@@ -89,15 +87,14 @@ func learnSetHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 
 	// get all terms that are associated to the specified set_id passed and create a set
-	rows, err := db.Query("SELECT t.*, lt.set_id, s.title FROM terms t JOIN set_terms lt ON t.id = lt.term_id JOIN sets s ON lt.set_id = s.id WHERE lt.set_id = ?;", vars["id"])
-	CheckError("", err)
+	rows := Query("SELECT t.*, st.set_id, s.title FROM terms t JOIN set_terms st ON t.id = st.term_id JOIN sets s ON st.set_id = s.id WHERE st.set_id = ?;", "Error retrieving terms from database: ", vars["id"])
 	var term Term
 	var terms []Term
 	var set Set
 	for rows.Next() {
 		var rawTime string
 		// scan the results into the Term struct
-		err = rows.Scan(&term.Id, &term.Term, &term.Definition, &term.Kana_reading, &term.Kanji_reading, &term.Created_by, &rawTime, &set.ID, &set.Name)
+		err := rows.Scan(&term.Id, &term.Term, &term.Definition, &term.Kana_reading, &term.Kanji_reading, &term.Created_by, &rawTime, &set.Id, &set.Name)
 		CheckError("Error scanning row: ", err)
 		// parse the time
 		term.Created_at, err = time.Parse(time.DateTime, rawTime)
@@ -105,10 +102,37 @@ func learnSetHandler(w http.ResponseWriter, r *http.Request) {
 
 		terms = append(terms, term)
 	}
+	// query returned no results
+	if term.Id == 0 {
+		http.NotFound(w, r)
+		return
+	}
+
 	set.Terms = terms
 
 	// pass the data of the specified Study Set
 	renderTemplate(w, "learnSet", &set)
+}
+
+func learnTermHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	set_id := vars["set_id"]
+	term_id := vars["term_id"]
+
+	rows := Query("SELECT id, term, definition, kana_reading, kanji_reading, created_by FROM terms t JOIN set_terms st ON t.id = st.term_id WHERE st.set_id = ? AND st.term_id = ?;", "Error retrieving term from database: ", set_id, term_id)
+	var term Term
+	for rows.Next() {
+		// scan the results into the Term struct
+		err := rows.Scan(&term.Id, &term.Term, &term.Definition, &term.Kana_reading, &term.Kanji_reading, &term.Created_by)
+		CheckError("Error scanning row: ", err)
+	}
+	// query returned no results
+	if term.Id == 0 {
+		http.NotFound(w, r)
+		return
+	}
+
+	renderTemplate(w, "learnTerm", &term)
 }
 
 // Helper function for checking if a function returns an error
@@ -124,14 +148,26 @@ func CheckError(msg string, err error) {
 	log.Panicf("%s: %v", msg, err)
 }
 
+// Wrapper function for executing a query to the database that returns rows
+func Query(query string, errorMsg string, args ...any) *sql.Rows {
+	rows, err := db.Query(query, args...)
+
+	if errorMsg == "" {
+		CheckError("Error executing query: ", err)
+	} else {
+		CheckError(errorMsg, err)
+	}
+
+	return rows
+}
+
 func main() {
 	// initialize database
 	initialize()
 	// close connection to the database when main returns
 	defer db.Close()
 	router := mux.NewRouter().StrictSlash(true)
-
-	fs := http.FileServer(http.Dir("styles"))
+	fs := http.FileServer(http.Dir("/Users/lemp/CodingPrograms/Go/StudyBuddy/styles"))
 
 	router.Handle("/mymodule/styles/", http.StripPrefix("/mymodule/styles", fs))
 	router.HandleFunc("/", indexHandler)
@@ -139,6 +175,7 @@ func main() {
 	router.HandleFunc("/practice", practiceHandler)
 	router.HandleFunc("/learn", learnHandler)
 	router.HandleFunc("/learn/{id}", learnSetHandler)
+	router.HandleFunc("/learn/{set_id}/{term_id}", learnTermHandler)
 	log.Fatal(http.ListenAndServe(":8080", router))
 }
 
