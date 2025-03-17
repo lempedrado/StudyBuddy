@@ -1,4 +1,4 @@
-module mymodule
+module studyBuddy
 
 go 1.23.2
 
