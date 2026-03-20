@@ -1,0 +1,102 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "StudyBuddy API",
+    "description": "Japanese language study flashcard web application",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Landing page",
+        "description": "Renders the login landing page",
+        "tags": ["Pages"],
+        "responses": {
+          "200": {
+            "description": "HTML landing page"
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "User dashboard",
+        "description": "Renders the user dashboard after login",
+        "tags": ["Pages"],
+        "responses": {
+          "200": {
+            "description": "HTML dashboard"
+          }
+        }
+      }
+    },
+    "/practice": {
+      "get": {
+        "summary": "Practice sets",
+        "description": "Renders a list of study sets that have been started",
+        "tags": ["Pages"],
+        "responses": {
+          "200": {
+            "description": "HTML practice page"
+          }
+        }
+      }
+    },
+    "/learn": {
+      "get": {
+        "summary": "Learn sets",
+        "description": "Renders a list of study sets available to learn",
+        "tags": ["Pages"],
+        "responses": {
+          "200": {
+            "description": "HTML learn page"
+          }
+        }
+      }
+    },
+    "/learn/{id}": {
+      "get": {
+        "summary": "Study set detail",
+        "description": "Renders a study set and its terms",
+        "tags": ["Pages"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "HTML study set page" },
+          "404": { "description": "Study set not found" }
+        }
+      }
+    },
+    "/learn/{set_id}/{term_id}": {
+      "get": {
+        "summary": "Study a term",
+        "description": "Renders a single term for flashcard study",
+        "tags": ["Pages"],
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "HTML term flashcard" },
+          "404": { "description": "Term not found" }
+        }
+      }
+    }
+  }
+}

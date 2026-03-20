@@ -1,7 +1,6 @@
-package main
+package study
 
 import (
-	"database/sql"
 	"fmt"
 	"time"
 )
@@ -25,8 +24,8 @@ type Term struct {
 	Term          string
 	Definition    string
 	Kana_reading  string
-	Kanji_reading sql.NullString
-	Created_by    sql.NullInt64
+	Kanji_reading string
+	Created_by    int64
 	Created_at    time.Time
 }
 
@@ -50,37 +49,4 @@ func (t Term) String() string {
 		t.Created_by,
 		t.Created_at,
 	)
-}
-
-/*
-A set is a named group of terms for the user to learn
-It consists of:
-- A name for the set
-- A slice of the items in this set
-- Whether or not this set is currently in progress
-- Whether or not this set can be edited (differentiates pre-made and custom sets)
-*/
-type Set struct {
-	Name       string //required
-	Id         int    //protected
-	InProgress bool   //protected
-	Editable   bool   //protected
-	Terms      []Term //required
-}
-
-// toString method for a Set
-func (s Set) String() string {
-	return fmt.Sprintf(
-		`
-		Name: %s
-		Id: %d
-		InProgress: %t
-		Editable: %t
-		Terms: %s
-		`,
-		s.Name,
-		s.Id,
-		s.InProgress,
-		s.Editable,
-		s.Terms)
 }

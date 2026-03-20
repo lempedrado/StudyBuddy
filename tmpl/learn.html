@@ -5,9 +5,9 @@
             Learn
         </h1>
         <div>
-            {{range .}}
+            {{range $lesson_id, $terms := .}}
                 <div>
-                    <a href="/learn/{{.Id}}">{{.Title}}</a>
+                    <a href="/learn/">Lesson {{$lesson_id}}</a>
                 </div>
             {{end}}
         </div>

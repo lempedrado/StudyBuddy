@@ -5,8 +5,6 @@ import (
 	"html/template"
 	"log"
 	"net/http"
-
-	_ "github.com/go-sql-driver/mysql"
 )
 
 // parse all templates in tmpl folder into a single *Template
@@ -49,6 +47,9 @@ func CheckError(msg string, err error) {
 
 func main() {
 	app := App{}
-	app.Initialize()
+	if err := app.Initialize(); err != nil {
+		log.Fatal(err)
+	}
+	// start the server and listen for requests
 	app.Run(":8080")
 }
